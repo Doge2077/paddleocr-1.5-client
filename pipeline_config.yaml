@@ -1,0 +1,107 @@
+# PaddleOCR-VL-1.5 优化配置文件
+# 此配置针对多页 PDF 解析进行了性能优化
+
+pipeline_name: PaddleOCR-VL-1.5
+
+# ==========================================
+# 全局批处理配置
+# ==========================================
+batch_size: 64
+
+# 启用内部队列，数据加载/版面检测/VLM推理在独立线程异步执行
+# 对于多页 PDF 文档，这能显著提升处理速度
+use_queues: True
+
+# ==========================================
+# 功能开关
+# ==========================================
+use_doc_preprocessor: False      # 文档预处理（方向分类+矫正）
+use_layout_detection: True       # 版面检测
+use_chart_recognition: False     # 图表识别（启用会增加延迟）
+use_seal_recognition: False      # 印章识别（启用会增加延迟）
+format_block_content: False       # 格式化块内容为Markdown（保留标题/列表等格式）
+merge_layout_blocks: True        # 合并跨栏版面块
+
+# Markdown 中忽略的版面标签
+markdown_ignore_labels:
+  - number
+  - footnote
+  - header
+  - header_image
+  - footer
+  - footer_image
+  - aside_text
+
+# ==========================================
+# 子模块配置
+# ==========================================
+SubModules:
+  # 版面检测模块
+  LayoutDetection:
+    module_name: layout_detection
+    model_name: PP-DocLayoutV3
+    model_dir: null
+    batch_size: 16            # 增加批处理大小以提升吞吐量
+    threshold: 0.3            # 检测阈值
+    layout_nms: True          # 非极大值抑制
+    layout_unclip_ratio: [1.0, 1.0]
+    layout_merge_bboxes_mode:
+      0: "union"   # abstract
+      1: "union"   # algorithm
+      2: "union"   # aside_text
+      3: "large"   # chart
+      4: "union"   # content
+      5: "large"   # display_formula
+      6: "large"   # doc_title
+      7: "union"   # figure_title
+      8: "union"   # footer
+      9: "union"   # footer
+      10: "union"  # footnote
+      11: "union"  # formula_number
+      12: "union"  # header
+      13: "union"  # header
+      14: "union"  # image
+      15: "large"  # inline_formula
+      16: "union"  # number
+      17: "large"  # paragraph_title
+      18: "union"  # reference
+      19: "union"  # reference_content
+      20: "union"  # seal
+      21: "union"  # table
+      22: "union"  # text
+      23: "union"  # text
+      24: "union"  # vision_footnote
+
+  # VL识别模块 (核心性能瓶颈)
+  VLRecognition:
+    module_name: vl_recognition
+    model_name: PaddleOCR-VL-1.5-0.9B
+    model_dir: null
+    batch_size: 4096
+    genai_config:
+      # 后端类型: native, vllm-server, sglang-server, fastdeploy-server
+      backend: native
+      # 最大并发请求数 (关键性能参数)
+      # 增加此值可以提升多页文档的处理速度
+      # 但需要根据GPU显存调整，过大会导致OOM
+      max_concurrency: 8
+
+# ==========================================
+# 子Pipeline配置 (默认禁用)
+# ==========================================
+SubPipelines:
+  DocPreprocessor:
+    pipeline_name: doc_preprocessor
+    batch_size: 8
+    use_doc_orientation_classify: False
+    use_doc_unwarping: False
+    SubModules:
+      DocOrientationClassify:
+        module_name: doc_text_orientation
+        model_name: PP-LCNet_x1_0_doc_ori
+        model_dir: null
+        batch_size: 8
+      DocUnwarping:
+        module_name: image_unwarping
+        model_name: UVDoc
+        model_dir: null

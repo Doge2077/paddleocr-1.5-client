@@ -1,0 +1,15 @@
+# PaddleOCR-VL-1.5 FastAPI 服务依赖
+
+# FastAPI 相关
+fastapi>=0.100.0
+uvicorn>=0.22.0
+python-multipart>=0.0.6
+
+# HTTP 客户端
+httpx>=0.24.0
+
+# 配置管理
+python-dotenv>=1.0.0
+
+# 图像处理
+Pillow>=9.0.0
